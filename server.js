@@ -98,7 +98,14 @@ function handleMessage(socket, message) {
   if (message.type === "create_room") {
     leaveRoom(socket);
     const code = createRoomCode();
-    const room = { code, players: [socket], turn: "w", createdAt: Date.now() };
+    const room = {
+      code,
+      players: [socket],
+      turn: "w",
+      ready: { w: false, b: false },
+      started: false,
+      createdAt: Date.now()
+    };
     rooms.set(code, room);
     socket.roomCode = code;
     socket.color = "w";
@@ -132,7 +139,40 @@ function handleMessage(socket, message) {
     return;
   }
 
+  if (message.type === "set_ready") {
+    if (room.players.length !== 2) {
+      sendError(socket, "opponent_missing", "انتظر انضمام اللاعب الآخر قبل إعلان الجاهزية.");
+      return;
+    }
+    if (room.started) {
+      sendError(socket, "game_started", "بدأت المباراة بالفعل.");
+      return;
+    }
+    if (typeof message.ready !== "boolean") {
+      sendError(socket, "invalid_ready_status", "حالة الجاهزية غير صالحة.");
+      return;
+    }
+    room.ready[socket.color] = message.ready;
+    for (const player of room.players) {
+      const opponentColor = player.color === "w" ? "b" : "w";
+      send(player, {
+        type: "ready_status",
+        youReady: room.ready[player.color],
+        opponentReady: room.ready[opponentColor]
+      });
+    }
+    if (room.ready.w && room.ready.b) {
+      room.started = true;
+      for (const player of room.players) send(player, { type: "game_started" });
+    }
+    return;
+  }
+
   if (message.type === "move") {
+    if (!room.started) {
+      sendError(socket, "game_not_started", "اضغطا «أنا جاهز» لبدء المباراة أولًا.");
+      return;
+    }
     if (socket.color !== room.turn) {
       sendError(socket, "out_of_turn", "ليس دورك لتحريك قطعة.");
       return;

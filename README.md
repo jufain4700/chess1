@@ -9,7 +9,7 @@ npm install
 npm start
 ```
 
-In the game's **Online** settings, enter `ws://localhost:3000`. Open the page in two browser windows, create a room in one, then join with its code in the other.
+In the game's **Online** settings, enter `ws://localhost:3000`. Open the page in two browser windows, create a room in one, then join with its code in the other. Once both players are connected, each presses **I'm ready**; the game starts when both are ready.
 
 ## Deploy the relay
 
