@@ -13,7 +13,7 @@ In the game's **Online** settings, enter `ws://localhost:3000`. Open the page in
 
 ## Deploy the relay
 
-Deploy this repository as a Node.js web service on a host such as Render. The included `render.yaml` sets the start command and health check. After deployment, put the service URL in the game as a WebSocket URL, for example `wss://your-service.onrender.com`.
+Deploy this repository as a Node.js web service on a host such as Render. The included `render.yaml` sets the start command and health check. The deployed relay URL is `wss://chess1-6kd8.onrender.com`; it is prefilled in the game's online settings.
 
 Optionally set `ALLOWED_ORIGINS` on the relay to a comma-separated list containing your exact GitHub Pages origin, such as `https://your-name.github.io`. It is an origin only, without the repository path.
 
