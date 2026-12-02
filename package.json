@@ -1,0 +1,12 @@
+{
+  "name": "offline-chess-online-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-memory WebSocket relay for the static chess game",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
