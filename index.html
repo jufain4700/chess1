@@ -135,6 +135,7 @@
     .board {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, minmax(0, 1fr));
       overflow: hidden;
       border-radius: 4px;
       aspect-ratio: 1;
@@ -147,6 +148,8 @@
       display: grid;
       min-width: 0;
       min-height: 0;
+      width: 100%;
+      aspect-ratio: 1;
       padding: 0;
       place-items: center;
       border: 0;
@@ -178,6 +181,17 @@
       color: #26323a;
       text-shadow: 0 1px 0 #f0e5d1, 0 0 2px #f0e5d1, 1px 2px 2px #26323a66;
       -webkit-text-stroke: .3px #f0e5d1;
+    }
+    .piece.moving {
+      animation: piece-move 520ms cubic-bezier(.35, .05, .25, 1);
+    }
+    @keyframes piece-move {
+      from {
+        transform: translate(var(--move-x), var(--move-y)) translateY(-2%);
+      }
+      to {
+        transform: translateY(-2%);
+      }
     }
     .legal-dot {
       position: absolute;
@@ -825,6 +839,7 @@
             const square = document.createElement("button");
             square.type = "button";
             square.className = `square ${(row + col) % 2 === 0 ? "light" : "dark"}`;
+            square.dataset.square = `${row}-${col}`;
             square.setAttribute("role", "gridcell");
             square.setAttribute("aria-label", `${squareName(row, col)}${state.board[row][col] ? ` ${pieceName(state.board[row][col])}` : ""}`);
             if (selected && selected.row === row && selected.col === col) square.classList.add("selected");
@@ -931,6 +946,23 @@
         return notation;
       }
 
+      function animateMove(move) {
+        const from = boardElement.querySelector(`[data-square="${move.from.row}-${move.from.col}"]`);
+        const to = boardElement.querySelector(`[data-square="${move.to.row}-${move.to.col}"]`);
+        const piece = to && to.querySelector(".piece");
+        if (!from || !to || !piece) return;
+        const fromRect = from.getBoundingClientRect();
+        const toRect = to.getBoundingClientRect();
+        piece.style.setProperty("--move-x", `${fromRect.left - toRect.left}px`);
+        piece.style.setProperty("--move-y", `${fromRect.top - toRect.top}px`);
+        piece.classList.add("moving");
+        piece.addEventListener("animationend", () => {
+          piece.classList.remove("moving");
+          piece.style.removeProperty("--move-x");
+          piece.style.removeProperty("--move-y");
+        }, { once: true });
+      }
+
       function commitMove(move) {
         const oldState = cloneState(state);
         const next = applyMove(state, move);
@@ -947,6 +979,7 @@
         positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
         gameResult = outcome(state);
         render();
+        animateMove(move);
         if (!gameResult && mode === "bot" && state.turn !== humanSide) scheduleBot();
       }
 
@@ -993,7 +1026,8 @@
 
       function scheduleBot() {
         botThinking = true;
-        render();
+        renderStatus();
+        renderMoves();
         botTimer = window.setTimeout(() => {
           botTimer = null;
           const move = chooseBotMove();
@@ -1003,7 +1037,7 @@
             gameResult = outcome(state);
             render();
           }
-        }, 80);
+        }, 540);
       }
 
       function startGame() {
