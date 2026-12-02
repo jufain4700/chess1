@@ -383,15 +383,10 @@
       direction: ltr;
       text-align: left;
     }
-    .online-help { margin: 7px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.6; }
     .online-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .online-actions .action-button { min-height: 40px; }
     #ready-up { width: 100%; margin-top: 8px; }
     .online-status { min-height: 20px; margin: 10px 0 0; color: #b7c7bc; font-size: 12px; line-height: 1.6; }
-    .invite-link-group { margin-top: 12px; }
-    .invite-link-row { display: flex; gap: 7px; }
-    .invite-link-row .online-field { min-width: 0; }
-    .invite-link-row .action-button { flex: 0 0 auto; }
     select:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .hidden { display: none !important; }
 
@@ -609,9 +604,6 @@
           </select>
         </div>
         <div class="control-group hidden" id="online-group">
-          <label class="field-label" for="online-server-url">رابط خادم اللعب</label>
-          <input class="online-field" id="online-server-url" type="url" value="wss://chess1-6kd8.onrender.com" placeholder="wss://your-server.onrender.com" autocomplete="url" spellcheck="false">
-          <p class="online-help">لاستخدام اللعب أونلاين، يجب تشغيل خادم WebSocket منفصل. للاختبار المحلي استخدم ws://localhost:3000.</p>
           <label class="field-label" for="room-code">رمز الغرفة</label>
           <input class="online-field" id="room-code" type="text" inputmode="latin" maxlength="6" placeholder="مثال: A2BCDE" autocomplete="off" spellcheck="false">
           <div class="online-actions">
@@ -619,14 +611,7 @@
             <button class="action-button" id="join-room" type="button">انضمام</button>
           </div>
           <button class="action-button primary hidden" id="ready-up" type="button">أنا جاهز</button>
-          <div class="invite-link-group hidden" id="invite-link-group">
-            <label class="field-label" for="invite-link">رابط دعوة اللاعب الثاني</label>
-            <div class="invite-link-row">
-              <input class="online-field" id="invite-link" type="text" readonly aria-label="رابط دعوة اللاعب الثاني">
-              <button class="action-button" id="copy-invite" type="button">نسخ</button>
-            </div>
-          </div>
-          <p class="online-status" id="online-status" aria-live="polite">أدخل رابط الخادم لإنشاء غرفة أو الانضمام إليها.</p>
+          <p class="online-status" id="online-status" aria-live="polite">أنشئ غرفة أو أدخل رمز غرفة للانضمام.</p>
         </div>
 
         <div class="status-card" aria-live="polite">
@@ -677,15 +662,13 @@
       const createRoomButton = document.getElementById("create-room");
       const joinRoomButton = document.getElementById("join-room");
       const readyUpButton = document.getElementById("ready-up");
-      const copyInviteButton = document.getElementById("copy-invite");
       const sideGroup = document.getElementById("side-group");
       const difficultyGroup = document.getElementById("difficulty-group");
       const onlineGroup = document.getElementById("online-group");
-      const serverUrlInput = document.getElementById("online-server-url");
       const roomCodeInput = document.getElementById("room-code");
       const onlineStatusElement = document.getElementById("online-status");
-      const inviteLinkGroup = document.getElementById("invite-link-group");
-      const inviteLinkInput = document.getElementById("invite-link");
+      const pageParameters = new URLSearchParams(location.search);
+      const onlineServerUrl = pageParameters.get("server") || "wss://chess1-6kd8.onrender.com";
       const statusTitle = document.getElementById("status-title");
       const statusDetail = document.getElementById("status-detail");
       const statusIcon = document.getElementById("status-icon");
@@ -1157,7 +1140,7 @@
               : mode === "bot" ? "الكمبيوتر على وشك اللعب." : `حرّك قطع ${state.turn === "w" ? "الأبيض" : "الأسود"}.`;
           statusIcon.textContent = checked ? "⚠" : "♟";
         }
-        if (mode === "online") onlineStatusElement.textContent = onlineStatus || (onlineGameStarted ? "الغرفة متصلة. بانتظار نقلتك." : "أدخل رابط الخادم لإنشاء غرفة أو الانضمام إليها.");
+        if (mode === "online") onlineStatusElement.textContent = onlineStatus || (onlineGameStarted ? "الغرفة متصلة. بانتظار نقلتك." : "أنشئ غرفة أو أدخل رمز غرفة للانضمام.");
         renderPlayers();
       }
 
@@ -1427,14 +1410,6 @@
         render();
       }
 
-      function makeInviteLink(code) {
-        const invite = new URL(location.href);
-        invite.searchParams.set("room", code);
-        invite.searchParams.set("server", serverUrlInput.value.trim());
-        inviteLinkInput.value = invite.href;
-        inviteLinkGroup.classList.remove("hidden");
-      }
-
       function handleOnlineMessage(message) {
         if (!message || typeof message.type !== "string") {
           showOnlineError("وصل رد غير مفهوم من الخادم.");
@@ -1456,11 +1431,9 @@
           resetOnlinePosition();
           setRoomActionButtonsDisabled(true);
           if (message.type === "room_created") {
-            onlineStatus = "تم إنشاء الغرفة. شارك الرمز وانتظر دخول اللاعب الآخر.";
-            makeInviteLink(message.code);
+            onlineStatus = "تم إنشاء الغرفة. أرسل الرمز للاعب الآخر وانتظر دخوله.";
           } else {
             onlineStatus = "انضممت إلى الغرفة. انتظر جاهزية اللاعب الآخر ثم اضغط «أنا جاهز».";
-            inviteLinkGroup.classList.add("hidden");
           }
           renderOnlineControls();
           render();
@@ -1542,7 +1515,6 @@
           onlineStatus = message.type === "opponent_left"
             ? "انقطع اتصال اللاعب الآخر. يمكنك إنشاء غرفة جديدة."
             : "انتهت الغرفة. أنشئ غرفة جديدة للمتابعة.";
-          inviteLinkGroup.classList.add("hidden");
           setRoomActionButtonsDisabled(false);
           renderOnlineControls();
           if (!gameResult) gameResult = { title: "انقطع الاتصال", detail: onlineStatus, icon: "⚠" };
@@ -1552,7 +1524,7 @@
 
       function connectOnline(action) {
         if (mode !== "online") return;
-        const rawUrl = serverUrlInput.value.trim();
+        const rawUrl = onlineServerUrl;
         let serverUrl;
         try {
           serverUrl = new URL(rawUrl);
@@ -1562,7 +1534,7 @@
         }
         if ((serverUrl.protocol !== "ws:" && serverUrl.protocol !== "wss:") ||
             (location.protocol === "https:" && serverUrl.protocol !== "wss:")) {
-          showOnlineError("استخدم رابط wss:// آمنًا للموقع المنشور، أو ws:// للاختبار المحلي.");
+          showOnlineError("تعذر الاتصال بخادم اللعب. حاول مرة أخرى.");
           return;
         }
         const request = action === "create_room"
@@ -1575,7 +1547,7 @@
 
         if (onlineSocket && onlineSocket.readyState === WebSocket.OPEN) {
           if (onlineSocketUrl !== serverUrl.href) {
-            showOnlineError("ابدأ مباراة جديدة قبل تغيير رابط الخادم.");
+            showOnlineError("لا يمكن تغيير خادم اللعب أثناء الاتصال.");
             return;
           }
           setRoomActionButtonsDisabled(true);
@@ -1594,7 +1566,7 @@
         try {
           socket = new WebSocket(serverUrl.href);
         } catch {
-          showOnlineError("تعذر بدء اتصال WebSocket. تحقق من رابط الخادم.");
+          showOnlineError("تعذر بدء الاتصال بخادم اللعب.");
           return;
         }
         onlineSocket = socket;
@@ -1630,7 +1602,6 @@
             onlineRoomCode = null;
             onlineStatus = "انقطع اتصال الخادم أو الخصم.";
             gameResult = { title: "انقطع الاتصال", detail: onlineStatus, icon: "⚠" };
-            inviteLinkGroup.classList.add("hidden");
           } else if (!gameResult) {
             onlineStatus = "انقطع الاتصال بالخادم.";
           }
@@ -1655,7 +1626,7 @@
         onlineOpponentJoined = false;
         onlineReadyPending = false;
         onlineRoomCode = null;
-        onlineStatus = mode === "online" ? "أدخل رابط الخادم لإنشاء غرفة أو الانضمام إليها." : "";
+        onlineStatus = mode === "online" ? "أنشئ غرفة أو أدخل رمز غرفة للانضمام." : "";
         state = parseFen(START_FEN);
         history = [];
         selected = null;
@@ -1669,7 +1640,6 @@
         sideGroup.classList.toggle("hidden", mode !== "bot");
         difficultyGroup.classList.toggle("hidden", mode !== "bot");
         onlineGroup.classList.toggle("hidden", mode !== "online");
-        inviteLinkGroup.classList.add("hidden");
         setRoomActionButtonsDisabled(false);
         renderOnlineControls();
         render();
@@ -1779,18 +1749,6 @@
       roomCodeInput.addEventListener("input", () => {
         roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
       });
-      copyInviteButton.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(inviteLinkInput.value);
-          onlineStatus = "تم نسخ رابط الدعوة.";
-        } catch {
-          inviteLinkInput.focus();
-          inviteLinkInput.select();
-          onlineStatus = "تعذر النسخ تلقائيًا. انسخ الرابط المحدد.";
-        }
-        onlineStatusElement.textContent = onlineStatus;
-        renderStatus();
-      });
       sideSelect.addEventListener("change", startGame);
       difficultySelect.addEventListener("change", startGame);
       document.getElementById("new-game").addEventListener("click", () => {
@@ -1820,10 +1778,8 @@
         }
       });
 
-      const inviteParameters = new URLSearchParams(location.search);
-      if (inviteParameters.has("server")) serverUrlInput.value = inviteParameters.get("server");
-      if (inviteParameters.has("room")) roomCodeInput.value = inviteParameters.get("room").toUpperCase();
-      if (inviteParameters.has("server") && inviteParameters.has("room")) {
+      if (pageParameters.has("room")) roomCodeInput.value = pageParameters.get("room").toUpperCase();
+      if (pageParameters.has("room")) {
         modeBotButton.setAttribute("aria-pressed", "false");
         modeLocalButton.setAttribute("aria-pressed", "false");
         modeOnlineButton.setAttribute("aria-pressed", "true");
